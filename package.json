@@ -1,0 +1,25 @@
+{
+  "name": "poker-quizlet",
+  "version": "1.0.0",
+  "description": "A poker quizlet app with Next.js frontend and FastAPI backend",
+  "private": true,
+  "workspaces": [
+    "app",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter poker-quizlet-frontend dev\" \"pnpm --filter poker-quizlet-backend dev\"",
+    "build": "pnpm --filter poker-quizlet-frontend build && pnpm --filter poker-quizlet-backend build",
+    "install:all": "pnpm install",
+    "start": "concurrently \"pnpm --filter poker-quizlet-frontend start\" \"pnpm --filter poker-quizlet-backend start\"",
+    "lint": "pnpm --filter poker-quizlet-frontend lint",
+    "test": "pnpm --filter poker-quizlet-frontend test && pnpm --filter poker-quizlet-backend test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+} 

@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz - Poker Quizlet{% endblock %}
+
+{% block extra_css %}
+<style>
+    .quiz-container {
+        max-width: 800px;
+        margin: 0 auto;
+    }
+    
+    .question-card {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        margin: 20px 0;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+    
+    .option-btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 15px 20px;
+        margin: 10px 0;
+        border: 2px solid #e9ecef;
+        border-radius: 10px;
+        background: white;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .option-btn:hover {
+        border-color: #3498db;
+        background: #f8f9fa;
+    }
+    
+    .option-btn.selected {
+        border-color: #3498db;
+        background: #3498db;
+        color: white;
+    }
+    
+    .option-btn.correct {
+        border-color: #27ae60;
+        background: #27ae60;
+        color: white;
+    }
+    
+    .option-btn.incorrect {
+        border-color: #e74c3c;
+        background: #e74c3c;
+        color: white;
+    }
+    
+    .progress-bar {
+        height: 10px;
+        border-radius: 5px;
+        background: #e9ecef;
+        overflow: hidden;
+    }
+    
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(45deg, #3498db, #2980b9);
+        transition: width 0.3s ease;
+    }
+    
+    .timer {
+        font-size: 1.2rem;
+        font-weight: bold;
+        color: #2c3e50;
+    }
+    
+    .result-card {
+        text-align: center;
+        padding: 40px;
+    }
+    
+    .score-display {
+        font-size: 3rem;
+        font-weight: bold;
+        color: #3498db;
+    }
+    
+    .explanation {
+        background: #f8f9fa;
+        border-left: 4px solid #3498db;
+        padding: 15px;
+        margin: 15px 0;
+        border-radius: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="quiz-container">
+        <!-- Category Selection -->
+        <div id="category-selection" class="card">
+            <div class="card-body">
+                <h3 class="card-title text-center mb-4">
+                    <i class="fas fa-question-circle"></i> Choose Quiz Category
+                </h3>
+                <div class="row" id="categories-list">
+                    <!-- Categories will be loaded here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Interface -->
+        <div id="quiz-interface" class="d-none">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">Question <span id="current-question">1</span> of <span id="total-questions">10</span></h5>
+                        <div class="timer">
+                            <i class="fas fa-clock"></i> <span id="timer">00:00</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="question-card">
+                <h4 id="question-text" class="mb-4"></h4>
+                <div id="options-container">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="text-center mt-4">
+                    <button id="next-btn" class="btn btn-primary btn-lg d-none">
+                        <i class="fas fa-arrow-right"></i> Next Question
+                    </button>
+                    <button id="submit-btn" class="btn btn-success btn-lg d-none">
+                        <i class="fas fa-check"></i> Submit Quiz
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div id="results" class="d-none">
+            <div class="card result-card">
+                <h3 class="mb-4">
+                    <i class="fas fa-trophy"></i> Quiz Complete!
+                </h3>
+                <div class="score-display mb-3">
+                    <span id="score-percentage">0</span>%
+                </div>
+                <p class="lead mb-4">
+                    You got <span id="correct-answers">0</span> out of <span id="total-correct">0</span> questions correct!
+                </p>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="stats-card">
+                            <h5><i class="fas fa-clock"></i> Time Taken</h5>
+                            <p id="time-taken">00:00</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="stats-card">
+                            <h5><i class="fas fa-chart-line"></i> Performance</h5>
+                            <p id="performance-text">Excellent!</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button id="retry-btn" class="btn btn-primary btn-lg me-3">
+                        <i class="fas fa-redo"></i> Try Again
+                    </button>
+                    <a href="/quiz" class="btn btn-success btn-lg">
+                        <i class="fas fa-home"></i> New Quiz
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentQuiz = {
+    category: null,
+    questions: [],
+    currentQuestion: 0,
+    answers: {},
+    startTime: null,
+    timer: null
+};
+
+// Load categories
+async function loadCategories() {
+    try {
+        const response = await axios.get('/api/quiz/categories');
+        const categories = response.data;
+        const container = document.getElementById('categories-list');
+        
+        categories.forEach(category => {
+            const col = document.createElement('div');
+            col.className = 'col-md-6 mb-3';
+            col.innerHTML = `
+                <div class="card h-100 category-card" data-category-id="${category.id}">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">${category.name}</h5>
+                        <p class="card-text">${category.description}</p>
+                        <span class="badge bg-${getDifficultyColor(category.difficulty)}">${category.difficulty}</span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(col);
+        });
+        
+        // Add click handlers
+        document.querySelectorAll('.category-card').forEach(card => {
+            card.addEventListener('click', () => startQuiz(card.dataset.categoryId));
+        });
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+function getDifficultyColor(difficulty) {
+    switch(difficulty) {
+        case 'easy': return 'success';
+        case 'medium': return 'warning';
+        case 'hard': return 'danger';
+        default: return 'secondary';
+    }
+}
+
+async function startQuiz(categoryId) {
+    try {
+        const response = await axios.get(`/api/quiz/questions/${categoryId}?limit=10`);
+        currentQuiz.questions = response.data;
+        currentQuiz.category = categoryId;
+        currentQuiz.currentQuestion = 0;
+        currentQuiz.answers = {};
+        currentQuiz.startTime = Date.now();
+        
+        document.getElementById('category-selection').classList.add('d-none');
+        document.getElementById('quiz-interface').classList.remove('d-none');
+        
+        startTimer();
+        showQuestion();
+    } catch (error) {
+        console.error('Error starting quiz:', error);
+    }
+}
+
+function showQuestion() {
+    const question = currentQuiz.questions[currentQuiz.currentQuestion];
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const currentQuestionSpan = document.getElementById('current-question');
+    const totalQuestionsSpan = document.getElementById('total-questions');
+    const progressFill = document.getElementById('progress-fill');
+    
+    questionText.textContent = question.question_text;
+    currentQuestionSpan.textContent = currentQuiz.currentQuestion + 1;
+    totalQuestionsSpan.textContent = currentQuiz.questions.length;
+    
+    const progress = ((currentQuiz.currentQuestion + 1) / currentQuiz.questions.length) * 100;
+    progressFill.style.width = progress + '%';
+    
+    optionsContainer.innerHTML = '';
+    question.options.forEach((option, index) => {
+        const button = document.createElement('button');
+        button.className = 'option-btn';
+        button.textContent = option;
+        button.dataset.option = option;
+        button.addEventListener('click', () => selectOption(option));
+        optionsContainer.appendChild(button);
+    });
+    
+    updateNavigationButtons();
+}
+
+function selectOption(option) {
+    const question = currentQuiz.questions[currentQuiz.currentQuestion];
+    currentQuiz.answers[question.id] = option;
+    
+    // Remove selected class from all options
+    document.querySelectorAll('.option-btn').forEach(btn => {
+        btn.classList.remove('selected');
+    });
+    
+    // Add selected class to clicked option
+    event.target.classList.add('selected');
+    
+    updateNavigationButtons();
+}
+
+function updateNavigationButtons() {
+    const nextBtn = document.getElementById('next-btn');
+    const submitBtn = document.getElementById('submit-btn');
+    
+    if (currentQuiz.currentQuestion < currentQuiz.questions.length - 1) {
+        nextBtn.classList.remove('d-none');
+        submitBtn.classList.add('d-none');
+    } else {
+        nextBtn.classList.add('d-none');
+        submitBtn.classList.remove('d-none');
+    }
+}
+
+function nextQuestion() {
+    if (currentQuiz.currentQuestion < currentQuiz.questions.length - 1) {
+        currentQuiz.currentQuestion++;
+        showQuestion();
+    }
+}
+
+function startTimer() {
+    currentQuiz.timer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - currentQuiz.startTime) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = elapsed % 60;
+        document.getElementById('timer').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }, 1000);
+}
+
+function stopTimer() {
+    if (currentQuiz.timer) {
+        clearInterval(currentQuiz.timer);
+    }
+}
+
+async function submitQuiz() {
+    stopTimer();
+    
+    const timeTaken = Math.floor((Date.now() - currentQuiz.startTime) / 1000);
+    
+    try {
+        const response = await axios.post('/api/quiz/submit', {
+            category_id: parseInt(currentQuiz.category),
+            answers: currentQuiz.answers,
+            time_taken: timeTaken
+        });
+        
+        showResults(response.data);
+    } catch (error) {
+        console.error('Error submitting quiz:', error);
+    }
+}
+
+function showResults(result) {
+    document.getElementById('quiz-interface').classList.add('d-none');
+    document.getElementById('results').classList.remove('d-none');
+    
+    document.getElementById('score-percentage').textContent = Math.round(result.score);
+    document.getElementById('correct-answers').textContent = result.correct_answers;
+    document.getElementById('total-correct').textContent = result.total_questions;
+    
+    const minutes = Math.floor(result.time_taken / 60);
+    const seconds = result.time_taken % 60;
+    document.getElementById('time-taken').textContent = 
+        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    
+    const performanceText = document.getElementById('performance-text');
+    if (result.score >= 90) {
+        performanceText.textContent = 'Excellent!';
+    } else if (result.score >= 70) {
+        performanceText.textContent = 'Good!';
+    } else if (result.score >= 50) {
+        performanceText.textContent = 'Fair';
+    } else {
+        performanceText.textContent = 'Needs Improvement';
+    }
+}
+
+// Event listeners
+document.getElementById('next-btn').addEventListener('click', nextQuestion);
+document.getElementById('submit-btn').addEventListener('click', submitQuiz);
+document.getElementById('retry-btn').addEventListener('click', () => {
+    document.getElementById('results').classList.add('d-none');
+    document.getElementById('category-selection').classList.remove('d-none');
+});
+
+// Initialize
+document.addEventListener('DOMContentLoaded', loadCategories);
+</script>
+{% endblock %} 

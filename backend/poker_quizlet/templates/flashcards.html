@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+
+{% block title %}Flashcards - Poker Quizlet{% endblock %}
+
+{% block extra_css %}
+<style>
+    .flashcard-container {
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    
+    .flashcard {
+        background: white;
+        border-radius: 15px;
+        padding: 40px;
+        margin: 20px 0;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        min-height: 300px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        position: relative;
+        cursor: pointer;
+        transition: transform 0.3s ease;
+    }
+    
+    .flashcard:hover {
+        transform: translateY(-5px);
+    }
+    
+    .flashcard.flipped {
+        transform: rotateY(180deg);
+    }
+    
+    .flashcard-front,
+    .flashcard-back {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    .flashcard-back {
+        display: none;
+    }
+    
+    .flashcard.flipped .flashcard-front {
+        display: none;
+    }
+    
+    .flashcard.flipped .flashcard-back {
+        display: flex;
+    }
+    
+    .flashcard-text {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 20px;
+    }
+    
+    .flashcard-category {
+        font-size: 0.9rem;
+        color: #7f8c8d;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    .controls {
+        text-align: center;
+        margin: 20px 0;
+    }
+    
+    .control-btn {
+        margin: 0 10px;
+        border-radius: 50%;
+        width: 60px;
+        height: 60px;
+        font-size: 1.2rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.3s ease;
+    }
+    
+    .control-btn:hover {
+        transform: scale(1.1);
+    }
+    
+    .stats-container {
+        display: flex;
+        justify-content: space-around;
+        margin: 20px 0;
+    }
+    
+    .stat-item {
+        text-align: center;
+        color: white;
+    }
+    
+    .stat-number {
+        font-size: 2rem;
+        font-weight: bold;
+    }
+    
+    .stat-label {
+        font-size: 0.9rem;
+        opacity: 0.8;
+    }
+    
+    .filter-container {
+        background: white;
+        border-radius: 15px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .progress-ring {
+        width: 120px;
+        height: 120px;
+        margin: 0 auto;
+    }
+    
+    .progress-ring circle {
+        fill: none;
+        stroke-width: 8;
+    }
+    
+    .progress-ring .bg {
+        stroke: #e9ecef;
+    }
+    
+    .progress-ring .progress {
+        stroke: #3498db;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.3s ease;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="flashcard-container">
+        <!-- Filter Controls -->
+        <div class="filter-container">
+            <h4 class="text-center mb-4">
+                <i class="fas fa-layer-group"></i> Study Flashcards
+            </h4>
+            <div class="row">
+                <div class="col-md-6">
+                    <label for="category-filter" class="form-label">Category</label>
+                    <select id="category-filter" class="form-select">
+                        <option value="">All Categories</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label for="difficulty-filter" class="form-label">Difficulty</label>
+                    <select id="difficulty-filter" class="form-select">
+                        <option value="">All Difficulties</option>
+                        <option value="easy">Easy</option>
+                        <option value="medium">Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+            </div>
+            <div class="text-center mt-3">
+                <button id="random-btn" class="btn btn-primary">
+                    <i class="fas fa-random"></i> Random Card
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-container">
+            <div class="stat-item">
+                <div class="stat-number" id="total-reviewed">0</div>
+                <div class="stat-label">Reviewed</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="known-count">0</div>
+                <div class="stat-label">Known</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="known-percentage">0%</div>
+                <div class="stat-label">Success Rate</div>
+            </div>
+        </div>
+
+        <!-- Flashcard -->
+        <div class="flashcard" id="flashcard">
+            <div class="flashcard-front">
+                <div class="flashcard-category" id="front-category">Category</div>
+                <div class="flashcard-text" id="front-text">Click "Random Card" to start studying</div>
+            </div>
+            <div class="flashcard-back">
+                <div class="flashcard-category" id="back-category">Category</div>
+                <div class="flashcard-text" id="back-text">Answer will appear here</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button id="flip-btn" class="btn btn-warning control-btn" disabled>
+                <i class="fas fa-sync-alt"></i>
+            </button>
+            <button id="known-btn" class="btn btn-success control-btn" disabled>
+                <i class="fas fa-check"></i>
+            </button>
+            <button id="unknown-btn" class="btn btn-danger control-btn" disabled>
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="text-center mt-4">
+            <div class="progress-ring">
+                <svg width="120" height="120">
+                    <circle class="bg" cx="60" cy="60" r="50"></circle>
+                    <circle class="progress" cx="60" cy="60" r="50"></circle>
+                </svg>
+            </div>
+            <p class="mt-2">Progress: <span id="progress-text">0%</span></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentFlashcard = null;
+let stats = {
+    totalReviewed: 0,
+    knownCount: 0,
+    knownPercentage: 0
+};
+
+// Load categories
+async function loadCategories() {
+    try {
+        const response = await axios.get('/api/flashcards/categories');
+        const categories = response.data;
+        const select = document.getElementById('category-filter');
+        
+        categories.forEach(category => {
+            const option = document.createElement('option');
+            option.value = category;
+            option.textContent = category;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+// Load stats
+async function loadStats() {
+    try {
+        const response = await axios.get('/api/flashcards/stats');
+        stats = response.data;
+        updateStatsDisplay();
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+function updateStatsDisplay() {
+    document.getElementById('total-reviewed').textContent = stats.total_reviewed;
+    document.getElementById('known-count').textContent = stats.known_count;
+    document.getElementById('known-percentage').textContent = Math.round(stats.known_percentage) + '%';
+    
+    // Update progress ring
+    const progressRing = document.querySelector('.progress');
+    const circumference = 2 * Math.PI * 50;
+    const progress = stats.known_percentage / 100;
+    const offset = circumference - (progress * circumference);
+    
+    progressRing.style.strokeDasharray = circumference;
+    progressRing.style.strokeDashoffset = offset;
+    
+    document.getElementById('progress-text').textContent = Math.round(stats.known_percentage) + '%';
+}
+
+// Get random flashcard
+async function getRandomFlashcard() {
+    const category = document.getElementById('category-filter').value;
+    const difficulty = document.getElementById('difficulty-filter').value;
+    
+    try {
+        const response = await axios.get('/api/flashcards/random', {
+            params: {
+                category: category || undefined,
+                difficulty: difficulty || undefined
+            }
+        });
+        
+        currentFlashcard = response.data;
+        showFlashcard(currentFlashcard);
+        enableControls();
+    } catch (error) {
+        console.error('Error getting random flashcard:', error);
+        showError('No flashcards found with the selected criteria');
+    }
+}
+
+function showFlashcard(flashcard) {
+    document.getElementById('front-text').textContent = flashcard.front_text;
+    document.getElementById('back-text').textContent = flashcard.back_text;
+    document.getElementById('front-category').textContent = flashcard.category;
+    document.getElementById('back-category').textContent = flashcard.category;
+    
+    // Reset to front
+    document.getElementById('flashcard').classList.remove('flipped');
+}
+
+function enableControls() {
+    document.getElementById('flip-btn').disabled = false;
+    document.getElementById('known-btn').disabled = false;
+    document.getElementById('unknown-btn').disabled = false;
+}
+
+function disableControls() {
+    document.getElementById('flip-btn').disabled = true;
+    document.getElementById('known-btn').disabled = true;
+    document.getElementById('unknown-btn').disabled = true;
+}
+
+function flipCard() {
+    const flashcard = document.getElementById('flashcard');
+    flashcard.classList.toggle('flipped');
+}
+
+async function markAsKnown() {
+    if (!currentFlashcard) return;
+    
+    try {
+        await axios.post('/api/flashcards/progress', {
+            flashcard_id: currentFlashcard.id,
+            is_known: true
+        });
+        
+        await loadStats();
+        getRandomFlashcard();
+    } catch (error) {
+        console.error('Error updating progress:', error);
+    }
+}
+
+async function markAsUnknown() {
+    if (!currentFlashcard) return;
+    
+    try {
+        await axios.post('/api/flashcards/progress', {
+            flashcard_id: currentFlashcard.id,
+            is_known: false
+        });
+        
+        await loadStats();
+        getRandomFlashcard();
+    } catch (error) {
+        console.error('Error updating progress:', error);
+    }
+}
+
+function showError(message) {
+    document.getElementById('front-text').textContent = message;
+    document.getElementById('back-text').textContent = '';
+    document.getElementById('front-category').textContent = '';
+    document.getElementById('back-category').textContent = '';
+    disableControls();
+}
+
+// Event listeners
+document.getElementById('flip-btn').addEventListener('click', flipCard);
+document.getElementById('known-btn').addEventListener('click', markAsKnown);
+document.getElementById('unknown-btn').addEventListener('click', markAsUnknown);
+document.getElementById('random-btn').addEventListener('click', getRandomFlashcard);
+
+document.getElementById('category-filter').addEventListener('change', getRandomFlashcard);
+document.getElementById('difficulty-filter').addEventListener('change', getRandomFlashcard);
+
+// Initialize
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadCategories();
+    await loadStats();
+    disableControls();
+});
+</script>
+{% endblock %} 
